@@ -1,5 +1,5 @@
-const CACHE_NAME = "pocket-ledger-v1";
-const RUNTIME_CACHE = "pocket-ledger-runtime-v1";
+const CACHE_NAME = "pocket-ledger-v2";
+const RUNTIME_CACHE = "pocket-ledger-runtime-v2";
 
 const scopeUrl = new URL(self.registration.scope);
 const coreAssets = [

@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState
 } from "react";
 import { DEFAULT_META, DEFAULT_SETTINGS, EMPTY_APP_DATA } from "../constants";
@@ -63,6 +64,9 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   });
   const [loading, setLoading] = useState(true);
   const [lastDeletedTransaction, setLastDeletedTransaction] = useState<Transaction | undefined>();
+  const dataRef = useRef(data);
+
+  dataRef.current = data;
 
   useEffect(() => {
     let mounted = true;
@@ -123,45 +127,51 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
   const updateTransaction = useCallback(
     async (id: string, patch: Partial<TransactionDraft>) => {
-      let updated: Transaction | undefined;
+      const existing = dataRef.current.transactions.find((transaction) => transaction.id === id);
+
+      if (!existing) {
+        return;
+      }
+
+      const updated: Transaction = {
+        ...existing,
+        ...patch,
+        amountCents: patch.amountCents === undefined ? existing.amountCents : Math.abs(patch.amountCents),
+        updatedAt: nowIso()
+      };
+
       setData((current) => {
         const transactions = current.transactions.map((transaction) => {
           if (transaction.id !== id) {
             return transaction;
           }
-          updated = {
-            ...transaction,
-            ...patch,
-            amountCents: patch.amountCents === undefined ? transaction.amountCents : Math.abs(patch.amountCents),
-            updatedAt: nowIso()
-          };
           return updated;
         });
         return { ...current, transactions: sortTransactions(transactions) };
       });
 
-      if (updated) {
-        updateMeta(await saveRecord("transactions", updated));
-      }
+      updateMeta(await saveRecord("transactions", updated));
     },
     [updateMeta]
   );
 
   const deleteTransaction = useCallback(
     async (id: string) => {
-      let deleted: Transaction | undefined;
+      const deleted = dataRef.current.transactions.find((transaction) => transaction.id === id);
+
+      if (!deleted) {
+        return;
+      }
+
       setData((current) => {
-        deleted = current.transactions.find((transaction) => transaction.id === id);
         return {
           ...current,
           transactions: current.transactions.filter((transaction) => transaction.id !== id)
         };
       });
 
-      if (deleted) {
-        setLastDeletedTransaction(deleted);
-        updateMeta(await deleteRecord("transactions", id));
-      }
+      setLastDeletedTransaction(deleted);
+      updateMeta(await deleteRecord("transactions", id));
     },
     [updateMeta]
   );
@@ -199,25 +209,29 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
   const updateBucket = useCallback(
     async (id: string, patch: Partial<BucketDraft>) => {
-      let updated: Bucket | undefined;
+      const existing = dataRef.current.buckets.find((bucket) => bucket.id === id);
+
+      if (!existing) {
+        return;
+      }
+
+      const updated: Bucket = {
+        ...existing,
+        ...patch,
+        updatedAt: nowIso()
+      };
+
       setData((current) => {
         const buckets = current.buckets.map((bucket) => {
           if (bucket.id !== id) {
             return bucket;
           }
-          updated = {
-            ...bucket,
-            ...patch,
-            updatedAt: nowIso()
-          };
           return updated;
         });
         return { ...current, buckets };
       });
 
-      if (updated) {
-        updateMeta(await saveRecord("buckets", updated));
-      }
+      updateMeta(await saveRecord("buckets", updated));
     },
     [updateMeta]
   );
@@ -256,25 +270,29 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
   const updateBudget = useCallback(
     async (id: string, patch: Partial<BudgetDraft>) => {
-      let updated: Budget | undefined;
+      const existing = dataRef.current.budgets.find((budget) => budget.id === id);
+
+      if (!existing) {
+        return;
+      }
+
+      const updated: Budget = {
+        ...existing,
+        ...patch,
+        updatedAt: nowIso()
+      };
+
       setData((current) => {
         const budgets = current.budgets.map((budget) => {
           if (budget.id !== id) {
             return budget;
           }
-          updated = {
-            ...budget,
-            ...patch,
-            updatedAt: nowIso()
-          };
           return updated;
         });
         return { ...current, budgets };
       });
 
-      if (updated) {
-        updateMeta(await saveRecord("budgets", updated));
-      }
+      updateMeta(await saveRecord("budgets", updated));
     },
     [updateMeta]
   );
@@ -293,13 +311,13 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const updateSettings = useCallback(
     async (patch: Partial<Settings>) => {
       const settings = {
-        ...data.settings,
+        ...dataRef.current.settings,
         ...patch
       };
       setData((current) => ({ ...current, settings }));
       updateMeta(await saveSettings(settings));
     },
-    [data.settings, updateMeta]
+    [updateMeta]
   );
 
   const importBackup = useCallback(
